@@ -54,7 +54,7 @@ CORE must not import OSIRIS application modules, UI code, product configuration,
 
 - Hardware and robotics actions remain mediated by deterministic safety checks, least-privilege scopes, fresh approval, telemetry and manual emergency stop. An LLM may propose plans but must not directly issue raw actuator commands.
 - CORE must not weaken OSIRIS safety, privacy or authorization policy during extraction.
-- Never inspect, copy, extract, stage, commit or upload any `.osiris_data` content as part of this migration. Keep it outside source inventory and test fixtures.
+- Never inspect, copy, extract, stage, commit, download or upload any `.osiris_data` content as part of this migration. A compressed archive that may contain `.osiris_data` is not safe to download merely because a later filter would omit those entries. Do not run an archive-inventory workflow against the current unredacted archive parts. Use a user-provided redacted export that excludes `.osiris_data` before transfer, or obtain separate explicit authorization for a different handling method.
 - Do not infer production readiness from passing unit tests; physical-device and deployment validation remain separate.
 
 ## Initial migration candidates
