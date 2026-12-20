@@ -1,0 +1,56 @@
+name: Safe archive inventory
+
+on:
+  push:
+    branches:
+      - audit/archive-inventory-no-extract
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout archive parts
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Reassemble and verify archives without extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inventory
+          for archive in AUTO-MONEY-AI-FULL.tar.gz JARVIS-FULL.tar.gz eva-ai-FULL.tar.gz osiris-FULL.tar.gz osiris-apk-FULL.tar.gz; do
+            shopt -s nullglob
+            parts=( "${archive}.part-"* )
+            if (( ${#parts[@]} == 0 )); then
+              echo "Missing archive parts: $archive" >&2
+              exit 1
+            fi
+            cat "${parts[@]}" > "/tmp/$archive"
+          done
+          cat SHA256SUMS.txt.part-* > /tmp/SHA256SUMS.txt
+          cd /tmp
+          sha256sum -c SHA256SUMS.txt
+          cd "$GITHUB_WORKSPACE"
+          for archive in /tmp/*-FULL.tar.gz; do
+            name="$(basename "$archive")"
+            echo "## $name" >> inventory/manifest.md
+            # List member names only. Never extract or read member contents.
+            # Exclude every path containing a .osiris_data component.
+            tar -tzf "$archive" | awk 'BEGIN{FS="/"} {skip=0; for(i=1;i<=NF;i++) if($i==".osiris_data") skip=1; if(!skip) print}' >> inventory/manifest.md
+            echo >> inventory/manifest.md
+          done
+          echo "Archive member listing complete; no files were extracted." >> inventory/manifest.md
+
+      - name: Upload safe inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: osiris-core-safe-archive-inventory
+          path: inventory/manifest.md
+          if-no-files-found: error
+          retention-days: 7
